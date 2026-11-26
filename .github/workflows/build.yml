@@ -1,7 +1,12 @@
 name: Build Windows exe and Mac app
+
 on:
-  push:
+  release:
+    types: [published]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   windows:
@@ -11,31 +16,62 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+
       - name: Use the MosaicStitcher subfolder if files were uploaded inside it
         run: if [ ! -f main.py ] && [ -d MosaicStitcher ]; then cp -r MosaicStitcher/. . ; fi
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
       - run: pip install -r requirements.txt pyinstaller
+
       - run: pyinstaller --noconfirm --onefile --windowed --name MosaicStitcher --collect-submodules scipy.optimize --collect-submodules scipy.sparse main.py
+
+      - name: Rename exe for the release
+        run: cp dist/MosaicStitcher.exe dist/MosaicStitcher-windows.exe
+
+      # Kept for manual runs (Actions tab) - needs a GitHub login to download
       - uses: actions/upload-artifact@v4
         with:
           name: MosaicStitcher-windows
-          path: dist/MosaicStitcher.exe
+          path: dist/MosaicStitcher-windows.exe
+
+      # Public download - only runs when you publish a release
+      - name: Attach exe to the release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/MosaicStitcher-windows.exe
 
   mac:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+
       - name: Use the MosaicStitcher subfolder if files were uploaded inside it
         run: if [ ! -f main.py ] && [ -d MosaicStitcher ]; then cp -r MosaicStitcher/. . ; fi
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
       - run: pip install -r requirements.txt pyinstaller
+
       - run: pyinstaller --noconfirm --windowed --name MosaicStitcher --collect-submodules scipy.optimize --collect-submodules scipy.sparse main.py
-      - run: cd dist && ditto -c -k --keepParent MosaicStitcher.app MosaicStitcher-mac.zip
+
+      - name: Zip the app (keeps Mac permissions)
+        run: cd dist && ditto -c -k --keepParent MosaicStitcher.app MosaicStitcher-mac.zip
+
+      # Kept for manual runs (Actions tab) - needs a GitHub login to download
       - uses: actions/upload-artifact@v4
         with:
           name: MosaicStitcher-mac
           path: dist/MosaicStitcher-mac.zip
+
+      # Public download - only runs when you publish a release
+      - name: Attach Mac zip to the release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/MosaicStitcher-mac.zip
