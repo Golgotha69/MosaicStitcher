@@ -1,0 +1,41 @@
+name: Build Windows exe and Mac app
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the MosaicStitcher subfolder if files were uploaded inside it
+        run: if [ ! -f main.py ] && [ -d MosaicStitcher ]; then cp -r MosaicStitcher/. . ; fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller
+      - run: pyinstaller --noconfirm --onefile --windowed --name MosaicStitcher --collect-submodules scipy.optimize --collect-submodules scipy.sparse main.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MosaicStitcher-windows
+          path: dist/MosaicStitcher.exe
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the MosaicStitcher subfolder if files were uploaded inside it
+        run: if [ ! -f main.py ] && [ -d MosaicStitcher ]; then cp -r MosaicStitcher/. . ; fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller
+      - run: pyinstaller --noconfirm --windowed --name MosaicStitcher --collect-submodules scipy.optimize --collect-submodules scipy.sparse main.py
+      - run: cd dist && ditto -c -k --keepParent MosaicStitcher.app MosaicStitcher-mac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MosaicStitcher-mac
+          path: dist/MosaicStitcher-mac.zip
